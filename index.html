@@ -1,0 +1,1072 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>크레딧 내비게이터 (Cloud Edition)</title>
+    <!-- Sortable.js (드래그 앤 드롭) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.0/Sortable.min.js"></script>
+    <!-- html2canvas (이미지 캡처) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <style>
+        :root {
+            --bg-color: #f3f4f6;
+            --primary-color: #3b82f6;
+            --text-color: #1f2937;
+            --border-color: #d1d5db;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Noto Sans KR', sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* --- Auth Overlay (Login/Signup) --- */
+        #auth-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: var(--bg-color);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            overflow-y: auto;
+        }
+
+        .auth-container {
+            width: 380px;
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+
+        .auth-box {
+            background: white;
+            padding: 2.5rem;
+            border-radius: 1rem;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+            text-align: center;
+            border: 1px solid var(--border-color);
+        }
+
+        .auth-box h2 {
+            margin-bottom: 0.5rem;
+            color: var(--primary-color);
+            font-size: 1.5rem;
+        }
+        
+        .auth-box p {
+            margin-bottom: 2rem;
+            color: #6b7280;
+            font-size: 0.9rem;
+        }
+
+        .auth-island {
+            background: white;
+            padding: 1.5rem;
+            border-radius: 1rem;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+            text-align: center;
+            border: 1px solid var(--border-color);
+            font-size: 0.95rem;
+        }
+
+        .auth-link {
+            color: var(--primary-color);
+            font-weight: bold;
+            cursor: pointer;
+            text-decoration: none;
+        }
+        .auth-link:hover { text-decoration: underline; }
+
+        .input-group {
+            margin-bottom: 1rem;
+            text-align: left;
+        }
+        
+        .input-group label {
+            display: block;
+            margin-bottom: 0.5rem;
+            font-size: 0.9rem;
+            color: #4b5563;
+            font-weight: 500;
+        }
+
+        .auth-input {
+            width: 100%;
+            padding: 0.8rem;
+            border: 1px solid var(--border-color);
+            border-radius: 0.5rem;
+            font-size: 1rem;
+            background-color: #fff;
+            transition: border-color 0.2s;
+        }
+        
+        .auth-input:focus {
+            outline: none;
+            border-color: var(--primary-color);
+            box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.1);
+        }
+        
+        .full-width-btn {
+            width: 100%;
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            padding: 1rem;
+            font-size: 1rem;
+            font-weight: bold;
+            border-radius: 0.5rem;
+            cursor: pointer;
+            transition: background 0.2s;
+            margin-top: 1rem;
+        }
+
+        .full-width-btn:hover { background-color: #2563eb; }
+        .full-width-btn:disabled { background-color: #93c5fd; cursor: not-allowed; }
+
+        .loading-msg {
+            margin-top: 1rem;
+            color: var(--primary-color);
+            font-size: 0.9rem;
+            min-height: 1.5em;
+        }
+
+        .hidden { display: none !important; }
+
+        /* --- Custom Modal --- */
+        #custom-modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 2000;
+        }
+
+        .modal-box {
+            background: white;
+            padding: 1.5rem;
+            border-radius: 0.5rem;
+            width: 90%;
+            max-width: 400px;
+            box-shadow: 0 10px 15px rgba(0,0,0,0.1);
+            text-align: center;
+        }
+
+        .modal-message {
+            margin-bottom: 1.5rem;
+            font-size: 1rem;
+            color: #333;
+            line-height: 1.5;
+        }
+
+        .modal-buttons {
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+        }
+
+        .modal-btn {
+            padding: 0.5rem 1rem;
+            border-radius: 0.3rem;
+            border: none;
+            cursor: pointer;
+            font-weight: bold;
+        }
+        .modal-btn-cancel { background: #e5e7eb; color: #374151; }
+        .modal-btn-confirm { background: var(--primary-color); color: white; }
+
+        /* --- App Container --- */
+        #app-container {
+            display: none;
+            flex-direction: column;
+            height: 100%;
+        }
+
+        header {
+            background: white;
+            padding: 1rem 2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid var(--border-color);
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+        }
+
+        h1 { font-size: 1.5rem; color: var(--primary-color); }
+
+        .controls { display: flex; gap: 1rem; align-items: center; }
+
+        .user-info { font-weight: bold; color: var(--text-color); margin-right: 0.5rem; }
+
+        select, button.control-btn {
+            padding: 0.5rem 1rem;
+            border: 1px solid var(--border-color);
+            border-radius: 0.375rem;
+            font-size: 0.9rem;
+            cursor: pointer;
+        }
+
+        /* 캡처 버튼 스타일 */
+        button.capture-btn {
+            background-color: #10b981;
+            color: white;
+            border: none;
+        }
+        button.capture-btn:hover { background-color: #059669; }
+
+        button.reset-btn { background-color: #ef4444; color: white; border: none; }
+        button.reset-btn:hover { background-color: #dc2626; }
+
+        button.logout-btn { background-color: #6b7280; color: white; border: none; }
+        button.logout-btn:hover { background-color: #4b5563; }
+
+        .content-wrap { display: flex; flex: 1; overflow: hidden; }
+
+        aside {
+            width: 300px;
+            background: white;
+            border-right: 1px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+            padding: 1rem;
+            overflow-y: auto;
+        }
+
+        aside h2 { margin-bottom: 1rem; font-size: 1.2rem; }
+        .subject-list { display: flex; flex-direction: column; gap: 0.5rem; min-height: 200px; }
+
+        main {
+            flex: 1;
+            padding: 2rem;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .credit-info {
+            margin-bottom: 1rem;
+            font-size: 1.2rem;
+            font-weight: bold;
+            background: white;
+            padding: 1rem 2rem;
+            border-radius: 0.5rem;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            width: 100%;
+            max-width: 1000px;
+        }
+        .status-indicator { font-size: 0.9rem; color: #10b981; }
+
+        .timetable {
+            display: grid;
+            grid-template-columns: 60px repeat(5, 1fr);
+            grid-template-rows: 50px repeat(4, 100px) 60px repeat(3, 100px);
+            gap: 2px;
+            background-color: var(--border-color);
+            border: 2px solid var(--border-color);
+            width: 100%;
+            max-width: 1000px;
+        }
+
+        .cell { background-color: white; display: flex; align-items: center; justify-content: center; position: relative; }
+        .header-cell { background-color: #e5e7eb; font-weight: bold; }
+        .time-cell { background-color: #f9fafb; font-weight: bold; color: #6b7280; }
+        .lunch-cell { grid-column: 2 / span 5; background-color: #fff7ed; color: #d97706; font-weight: bold; font-size: 1.1rem; }
+
+        .subject-card {
+            padding: 0.5rem; border-radius: 4px; border: 1px solid rgba(0,0,0,0.1); cursor: grab;
+            font-size: 0.9rem; box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+            display: flex; flex-direction: column; gap: 2px; user-select: none;
+            width: 100%; height: 100%; justify-content: center; text-align: center;
+        }
+        .subject-list .subject-card { height: auto; text-align: left; }
+        .subject-card strong { display: block; }
+        .subject-card span { font-size: 0.8rem; opacity: 0.8; }
+        
+        .remove-btn {
+            display: none; position: absolute; top: 2px; right: 2px; background: rgba(0,0,0,0.2);
+            color: white; border-radius: 50%; width: 16px; height: 16px; font-size: 10px;
+            line-height: 16px; cursor: pointer; text-align: center; z-index: 10;
+        }
+        .timetable .subject-card .remove-btn { display: block; }
+
+        /* 카테고리별 색상 */
+        [data-category="국어"] { background-color: #fee2e2; border-left: 4px solid #ef4444; }
+        [data-category="수학"] { background-color: #dbeafe; border-left: 4px solid #3b82f6; }
+        [data-category="영어"] { background-color: #fef3c7; border-left: 4px solid #f59e0b; }
+        [data-category="사회"] { background-color: #d1fae5; border-left: 4px solid #10b981; }
+        [data-category="과학"] { background-color: #e0e7ff; border-left: 4px solid #6366f1; }
+        [data-category="기술"] { background-color: #cffafe; border-left: 4px solid #06b6d4; }
+        [data-category="예술"] { background-color: #ffedd5; border-left: 4px solid #f97316; } 
+        /* 교양A (Purple) */
+        [data-category="교양A"] { background-color: #f3e8ff; border-left: 4px solid #a855f7; }
+        /* 교양B (Pink) */
+        [data-category="교양B"] { background-color: #fce7f3; border-left: 4px solid #ec4899; }
+        [data-category="기타"] { background-color: #f3f4f6; border-left: 4px solid #9ca3af; }
+        
+        .sortable-ghost { opacity: 0.4; background-color: #e5e7eb; }
+        .drop-zone { height: 100%; width: 100%; }
+
+    </style>
+</head>
+<body>
+
+    <!-- Auth Overlay -->
+    <div id="auth-overlay">
+        <!-- 1. LOGIN VIEW -->
+        <div id="login-view" class="auth-container">
+            <div class="auth-box">
+                <h2>☁️ Credit Navigator</h2>
+                <p>나만의 시간표를 관리하세요</p>
+                <div class="input-group">
+                    <label>ID (아이디)</label>
+                    <input type="text" id="login-id" class="auth-input" placeholder="아이디 입력" autocomplete="off" disabled>
+                </div>
+                <div class="input-group">
+                    <label>비밀번호</label>
+                    <input type="password" id="login-pw" class="auth-input" placeholder="비밀번호 입력" onkeypress="handleEnter(event, 'login')" disabled>
+                </div>
+                <button id="login-btn" class="full-width-btn" disabled>로그인</button>
+                <div id="login-msg" class="loading-msg">서버 연결 중...</div>
+            </div>
+            <div class="auth-island">
+                계정이 없으신가요? <span id="go-signup-btn" class="auth-link">가입하기</span>
+            </div>
+        </div>
+
+        <!-- 2. SIGNUP VIEW -->
+        <div id="signup-view" class="auth-container hidden">
+            <div class="auth-box">
+                <h2>회원가입</h2>
+                <p>새로운 계정을 생성합니다</p>
+                <div class="input-group">
+                    <label>이름</label>
+                    <input type="text" id="signup-name" class="auth-input" placeholder="예: 홍길동">
+                </div>
+                <div class="input-group">
+                    <label>ID (아이디)</label>
+                    <input type="text" id="signup-id" class="auth-input" placeholder="고유 ID 입력"
+                           oninput="this.value = this.value.replace(/[^A-Za-z0-9]/g, '')">
+                </div>
+                <div class="input-group">
+                    <label>비밀번호 (4~16자, 영문/숫자)</label>
+                    <input type="password" id="signup-pw" class="auth-input" placeholder="영문/숫자만 사용 가능"
+                           oninput="this.value = this.value.replace(/[^A-Za-z0-9]/g, '')">
+                </div>
+                <div class="input-group">
+                    <label>비밀번호 확인</label>
+                    <input type="password" id="signup-pw-confirm" class="auth-input" placeholder="비밀번호 재입력"
+                           oninput="this.value = this.value.replace(/[^A-Za-z0-9]/g, '')">
+                </div>
+                <div class="input-group">
+                    <label>생년월일</label>
+                    <input type="date" id="signup-birth" class="auth-input">
+                </div>
+                <button id="signup-action-btn" class="full-width-btn">회원가입 완료</button>
+            </div>
+            <div class="auth-island">
+                이미 계정이 있으신가요? <span id="go-login-btn" class="auth-link">로그인하기</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Custom Modal Overlay -->
+    <div id="custom-modal-overlay">
+        <div class="modal-box">
+            <div class="modal-message" id="modal-msg-text">메시지 내용</div>
+            <div class="modal-buttons">
+                <button class="modal-btn modal-btn-cancel" id="modal-btn-cancel">취소</button>
+                <button class="modal-btn modal-btn-confirm" id="modal-btn-confirm">확인</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main App -->
+    <div id="app-container">
+        <header>
+            <h1>🎓 Credit Navigator</h1>
+            <div class="controls">
+                <span class="user-info" id="user-display"></span>
+                <button class="capture-btn control-btn" id="capture-btn">📷 이미지 저장</button>
+                <button class="logout-btn control-btn" id="logout-btn">로그아웃</button>
+                <div style="width: 1px; height: 20px; background: #ddd; margin: 0 0.5rem;"></div>
+                <select id="grade-semester-select">
+                    <option value="2-1">2학년 1학기</option>
+                    <option value="2-2">2학년 2학기</option>
+                    <option value="3-1">3학년 1학기</option>
+                    <option value="3-2">3학년 2학기</option>
+                </select>
+                <button class="reset-btn control-btn" id="reset-btn">초기화</button>
+            </div>
+        </header>
+
+        <div class="content-wrap">
+            <aside>
+                <h2>📚 과목 목록</h2>
+                <div id="subject-source" class="subject-list"></div>
+            </aside>
+
+            <main>
+                <div class="credit-info">
+                    <div>
+                        신청 과목: <span id="subject-count" style="color: var(--primary-color);">0</span>개
+                        <span id="limit-info" style="font-size: 0.9em; color: #666;"></span>
+                        <span style="margin: 0 10px; color: #ccc;">|</span>
+                        총 이수 학점: <span id="total-credits">0</span>학점
+                    </div>
+                    <div class="status-indicator" id="save-status"></div>
+                </div>
+
+                <div class="timetable" id="timetable-grid"></div>
+            </main>
+        </div>
+    </div>
+
+<script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, getDoc, updateDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // --- Firebase Init ---
+    const firebaseConfig = {
+  apiKey: "AIzaSyD8vaaU9aYpICf14EzbdP_aKSqommHjzd0",
+  authDomain: "school-timetable-k.firebaseapp.com",
+  projectId: "school-timetable-k",
+  storageBucket: "school-timetable-k.firebasestorage.app",
+  messagingSenderId: "619733814668",
+  appId: "daeseong_timetable_k",
+  measurementId: "G-HT54YMPCKE"
+};
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+
+    // --- Global State ---
+    let currentKey = "2-1";
+    let currentUserData = null; 
+    let sortables = [];
+
+    // --- 3rd Year Constraints ---
+    // 3-1 Groups
+    const groupAIds_31 = ['lib_5', 'lib_6', 'lib_7', 'lib_8', 'lib_9']; // 교양A
+    const groupBIds_31 = ['lib_1', 'lib_2', 'lib_3', 'lib_4']; // 교양B
+
+    // 3-2 Groups
+    const groupCIds_32 = ['art3_2_1', 'art3_2_2']; // 예술 (음악/미술)
+    const groupAIds_32 = ['lib3_2_1', 'lib3_2_2', 'lib3_2_3', 'lib3_2_4', 'lib3_2_5']; // 교양A
+    const groupBIds_32 = ['lib3_2_6', 'lib3_2_7', 'lib3_2_8', 'lib3_2_9']; // 교양B
+
+    // Mapping for Overlap Check (3-2 ID -> 3-1 ID)
+    const map32to31 = {
+        'lib3_2_1': 'lib_5', // 교육의 이해
+        'lib3_2_2': 'lib_6', // 보건
+        'lib3_2_3': 'lib_7', // 논술
+        'lib3_2_4': 'lib_8', // 인간과 경제활동
+        'lib3_2_5': 'lib_9', // 디지털과 직업생활
+        'lib3_2_6': 'lib_1', // 생태와 환경
+        'lib3_2_7': 'lib_2', // 논리와 사고
+        'lib3_2_8': 'lib_3', // 인간과 심리
+        'lib3_2_9': 'lib_4'  // 인간과 철학
+    };
+
+    // --- Data ---
+    const curriculumData = {
+        "2-1": [
+            { id: "k2_1", name: "문학", credit: 3, category: "국어" },
+            { id: "m2_1", name: "대수", credit: 3, category: "수학" },
+            { id: "m2_2", name: "미적분 I", credit: 3, category: "수학" },
+            { id: "e2_1", name: "영어 I", credit: 3, category: "영어" },
+            { id: "e2_2", name: "영어 발표와 토론", credit: 3, category: "영어" },
+            { id: "s2_1", name: "한국지리 탐구", credit: 3, category: "사회" },
+            { id: "s2_2", name: "세계사", credit: 3, category: "사회" },
+            { id: "s2_3", name: "경제", credit: 3, category: "사회" },
+            { id: "s2_4", name: "현대사회와 윤리", credit: 3, category: "사회" },
+            { id: "s2_5", name: "국제 관계의 이해", credit: 3, category: "사회" },
+            { id: "s2_6", name: "국제 관계와 국제기구", credit: 3, category: "사회" },
+            { id: "sc2_1", name: "물리학", credit: 3, category: "과학" },
+            { id: "sc2_2", name: "화학", credit: 3, category: "과학" },
+            { id: "sc2_3", name: "생명과학", credit: 3, category: "과학" },
+            { id: "sc2_4", name: "지구과학", credit: 3, category: "과학" },
+            { id: "t2_1", name: "로봇과 공학세계", credit: 3, category: "기술" },
+            { id: "t2_2", name: "인공지능 기초", credit: 3, category: "기술" },
+            { id: "t2_3", name: "생활과학 탐구", credit: 3, category: "기술" }
+        ],
+        "2-2": [
+            { id: "k2_2_1", name: "화법과 언어", credit: 3, category: "국어" },
+            { id: "k2_2_2", name: "주제 탐구 독서", credit: 3, category: "국어" },
+            { id: "m2_2_1", name: "확률과 통계", credit: 3, category: "수학" },
+            { id: "m2_2_2", name: "미적분 II", credit: 3, category: "수학" },
+            { id: "e2_2_1", name: "미디어 영어", credit: 3, category: "영어" },
+            { id: "e2_2_2", name: "영어 독해와 작문", credit: 3, category: "영어" },
+            { id: "s2_2_1", name: "세계시민과 지리", credit: 3, category: "사회" },
+            { id: "s2_2_2", name: "사회와 문화", credit: 3, category: "사회" },
+            { id: "s2_2_3", name: "윤리와 사상", credit: 3, category: "사회" },
+            { id: "s2_2_4", name: "사회 탐구 방법", credit: 3, category: "사회" },
+            { id: "s2_2_5", name: "정치", credit: 3, category: "사회" },
+            { id: "s2_2_6", name: "법과 사회", credit: 3, category: "사회" },
+            { id: "s2_2_7", name: "기후변화와 지속가능한 세계", credit: 3, category: "사회" },
+            { id: "sc2_2_1", name: "역학과 에너지", credit: 3, category: "과학" },
+            { id: "sc2_2_2", name: "물질과 에너지", credit: 3, category: "과학" },
+            { id: "sc2_2_3", name: "세포와 물질대사", credit: 3, category: "과학" },
+            { id: "sc2_2_4", name: "지구시스템과학", credit: 3, category: "과학" },
+            { id: "sc2_2_5", name: "물리학 실험", credit: 3, category: "과학" },
+            { id: "sc2_2_6", name: "생명과학 실험", credit: 3, category: "과학" },
+            { id: "sc2_2_7", name: "과학과제 연구", credit: 3, category: "과학" },
+            { id: "t2_2_1", name: "창의 공학 설계", credit: 3, category: "기술" },
+            { id: "t2_2_2", name: "데이터 과학", credit: 3, category: "기술" }
+        ],
+        "3-1": [
+            { id: "k3_1", name: "독서와 작문", credit: 3, category: "국어" },
+            { id: "k3_2", name: "독서 토론과 글쓰기", credit: 3, category: "국어" },
+            { id: "m3_1", name: "기하", credit: 3, category: "수학" },
+            { id: "m3_2", name: "이산 수학", credit: 3, category: "수학" },
+            { id: "m3_3", name: "경제 수학", credit: 3, category: "수학" },
+            { id: "m3_4", name: "고급 미적분", credit: 3, category: "수학" },
+            { id: "m3_5", name: "고급 대수", credit: 3, category: "수학" },
+            { id: "e3_1", name: "세계 문화와 영어", credit: 3, category: "영어" },
+            { id: "e3_2", name: "심화 영어 독해와 작문", credit: 3, category: "영어" },
+            { id: "s3_1", name: "도시의 미래 탐구", credit: 3, category: "사회" },
+            { id: "s3_2", name: "국제 정치", credit: 3, category: "사회" },
+            { id: "s3_3", name: "국제 경제", credit: 3, category: "사회" },
+            { id: "s3_4", name: "인문학과 윤리", credit: 3, category: "사회" },
+            { id: "s3_5", name: "사회문제 탐구", credit: 3, category: "사회" },
+            { id: "s3_6", name: "역사로 탐구하는 현대 세계", credit: 3, category: "사회" },
+            { id: "sc3_1", name: "전자기와 양자", credit: 3, category: "과학" },
+            { id: "sc3_2", name: "화학 반응의 세계", credit: 3, category: "과학" },
+            { id: "sc3_3", name: "생물의 유전", credit: 3, category: "과학" },
+            { id: "sc3_4", name: "행성우주과학", credit: 3, category: "과학" },
+            { id: "sc3_5", name: "고급 물리학", credit: 3, category: "과학" },
+            { id: "sc3_6", name: "고급 화학", credit: 3, category: "과학" },
+            { id: "sc3_7", name: "고급 생명과학", credit: 3, category: "과학" },
+            { id: "sc3_8", name: "고급 지구과학", credit: 3, category: "과학" },
+            { id: "sc3_9", name: "화학 실험", credit: 3, category: "과학" },
+            { id: "sc3_10", name: "지구과학 실험", credit: 3, category: "과학" },
+            { id: "t3_1", name: "소프트웨어와 생활", credit: 3, category: "기술" },
+            // Group B (2 credits)
+            { id: "lib_1", name: "생태와 환경", credit: 2, category: "교양B" },
+            { id: "lib_2", name: "논리와 사고", credit: 2, category: "교양B" },
+            { id: "lib_3", name: "인간과 심리", credit: 2, category: "교양B" },
+            { id: "lib_4", name: "인간과 철학", credit: 2, category: "교양B" },
+            // Group A (3 credits)
+            { id: "lib_5", name: "교육의 이해", credit: 3, category: "교양A" },
+            { id: "lib_6", name: "보건", credit: 3, category: "교양A" },
+            { id: "lib_7", name: "논술", credit: 3, category: "교양A" },
+            { id: "lib_8", name: "인간과 경제활동", credit: 3, category: "교양A" },
+            { id: "lib_9", name: "디지털과 직업 생활", credit: 3, category: "교양A" }
+        ],
+        "3-2": [
+            { id: "k3_2_1", name: "문학과 영상", credit: 4, category: "국어" },
+            { id: "k3_2_2", name: "매체 의사소통", credit: 4, category: "국어" },
+            { id: "m3_2_1", name: "수학과 문화", credit: 4, category: "수학" },
+            { id: "m3_2_2", name: "실용통계", credit: 4, category: "수학" },
+            { id: "m3_2_3", name: "수학과제 탐구", credit: 4, category: "수학" },
+            { id: "e3_2_1", name: "심화 영어", credit: 4, category: "영어" },
+            { id: "s3_2_1", name: "여행지리", credit: 4, category: "사회" },
+            { id: "s3_2_2", name: "윤리문제 탐구", credit: 4, category: "사회" },
+            { id: "s3_2_3", name: "금융과 경제생활", credit: 4, category: "사회" },
+            { id: "sc3_2_1", name: "과학의 역사와 문화", credit: 4, category: "과학" },
+            { id: "sc3_2_2", name: "기후변화와 환경생태", credit: 4, category: "과학" },
+            { id: "sc3_2_3", name: "융합과학 탐구", credit: 4, category: "과학" },
+            { id: "art3_2_1", name: "음악 감상과 비평", credit: 2, category: "예술" },
+            { id: "art3_2_2", name: "미술 감상과 비평", credit: 2, category: "예술" },
+            { id: "lib3_2_1", name: "교육의 이해", credit: 3, category: "교양A" },
+            { id: "lib3_2_2", name: "보건", credit: 3, category: "교양A" },
+            { id: "lib3_2_3", name: "논술", credit: 3, category: "교양A" },
+            { id: "lib3_2_4", name: "인간과 경제활동", credit: 3, category: "교양A" },
+            { id: "lib3_2_5", name: "디지털과 직업생활", credit: 3, category: "교양A" },
+            { id: "lib3_2_6", name: "생태와 환경", credit: 2, category: "교양B" },
+            { id: "lib3_2_7", name: "논리와 사고", credit: 2, category: "교양B" },
+            { id: "lib3_2_8", name: "인간과 심리", credit: 2, category: "교양B" },
+            { id: "lib3_2_9", name: "인간과 철학", credit: 2, category: "교양B" }
+        ]
+    };
+
+    // --- DOM Elements ---
+    const authOverlay = document.getElementById('auth-overlay');
+    const loginView = document.getElementById('login-view');
+    const loginIdInput = document.getElementById('login-id');
+    const loginPwInput = document.getElementById('login-pw');
+    const loginBtn = document.getElementById('login-btn');
+    const loginMsg = document.getElementById('login-msg');
+    const goSignupBtn = document.getElementById('go-signup-btn');
+    
+    const signupView = document.getElementById('signup-view');
+    const signupNameInput = document.getElementById('signup-name');
+    const signupIdInput = document.getElementById('signup-id');
+    const signupPwInput = document.getElementById('signup-pw');
+    const signupPwConfirmInput = document.getElementById('signup-pw-confirm');
+    const signupBirthInput = document.getElementById('signup-birth');
+    const signupActionBtn = document.getElementById('signup-action-btn');
+    const goLoginBtn = document.getElementById('go-login-btn');
+
+    const appContainer = document.getElementById('app-container');
+    const userDisplay = document.getElementById('user-display');
+    const selectEl = document.getElementById('grade-semester-select');
+    const sourceEl = document.getElementById('subject-source');
+    const timetableEl = document.getElementById('timetable-grid');
+    const totalCreditsEl = document.getElementById('total-credits');
+    const subjectCountEl = document.getElementById('subject-count');
+    const limitInfoEl = document.getElementById('limit-info');
+    const saveStatusEl = document.getElementById('save-status');
+
+    const modalOverlay = document.getElementById('custom-modal-overlay');
+    const modalMsgText = document.getElementById('modal-msg-text');
+    const modalBtnCancel = document.getElementById('modal-btn-cancel');
+    const modalBtnConfirm = document.getElementById('modal-btn-confirm');
+    let modalResolve = null;
+
+    function showModal(message, isConfirm = false) {
+        return new Promise((resolve) => {
+            modalMsgText.innerText = message;
+            modalOverlay.style.display = 'flex';
+            if (isConfirm) modalBtnCancel.style.display = 'inline-block';
+            else modalBtnCancel.style.display = 'none';
+            modalResolve = resolve;
+        });
+    }
+
+    modalBtnConfirm.onclick = () => { modalOverlay.style.display = 'none'; if (modalResolve) modalResolve(true); };
+    modalBtnCancel.onclick = () => { modalOverlay.style.display = 'none'; if (modalResolve) modalResolve(false); };
+
+    async function initAuth() {
+        try {
+            if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                 await signInWithCustomToken(auth, __initial_auth_token);
+            } else {
+                 await signInAnonymously(auth);
+            }
+            loginMsg.innerText = "";
+            enableLoginUI();
+            initAppEvents();
+        } catch (error) {
+            console.error("Auth Error:", error);
+            loginMsg.innerText = "서버 연결 오류. 새로고침 해주세요.";
+        }
+    }
+
+    function showLogin() {
+        loginView.classList.remove('hidden');
+        signupView.classList.add('hidden');
+    }
+
+    function showSignup() {
+        loginView.classList.add('hidden');
+        signupView.classList.remove('hidden');
+        signupNameInput.value = '';
+        signupIdInput.value = '';
+        signupPwInput.value = '';
+        signupPwConfirmInput.value = '';
+        signupBirthInput.value = '';
+        signupActionBtn.disabled = false; 
+    }
+
+    function enableLoginUI() {
+        loginIdInput.disabled = false;
+        loginPwInput.disabled = false;
+        loginBtn.disabled = false;
+        loginIdInput.style.backgroundColor = "white";
+        loginPwInput.style.backgroundColor = "white";
+    }
+
+    async function handleLogin() {
+        const id = loginIdInput.value.trim();
+        const pw = loginPwInput.value.trim();
+        if (!id || !pw) { await showModal("아이디와 비밀번호를 모두 입력해주세요."); return; }
+
+        loginBtn.disabled = true;
+        loginMsg.innerText = "로그인 중...";
+
+        try {
+            const userDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'users', id);
+            const userSnap = await getDoc(userDocRef);
+
+            if (userSnap.exists()) {
+                const data = userSnap.data();
+                if (data.password === pw) {
+                    currentUserData = { id: id, ...data };
+                    enterApp();
+                } else {
+                    await showModal("비밀번호가 일치하지 않습니다.");
+                    loginBtn.disabled = false;
+                    loginMsg.innerText = "비밀번호를 확인해주세요.";
+                }
+            } else {
+                await showModal("존재하지 않는 계정입니다.");
+                loginBtn.disabled = false;
+                loginMsg.innerText = "";
+            }
+        } catch (e) {
+            await showModal("오류: " + e.message);
+            loginBtn.disabled = false;
+        }
+    }
+
+    async function handleSignup() {
+        const name = signupNameInput.value.trim();
+        const id = signupIdInput.value.trim();
+        const pw = signupPwInput.value.trim();
+        const pwConfirm = signupPwConfirmInput.value.trim();
+        const birthValue = signupBirthInput.value;
+
+        // 1. Basic Check
+        if (!name || !id || !pw || !pwConfirm || !birthValue) {
+            await showModal("모든 정보를 입력해주세요.");
+            return;
+        }
+
+        // 2. PW Regex
+        if (!/^[A-Za-z0-9]{4,16}$/.test(pw)) {
+            await showModal("비밀번호는 4~16자의 영문 및 숫자만 가능합니다.");
+            return;
+        }
+
+        // 3. Match PW
+        if (pw !== pwConfirm) {
+            await showModal("비밀번호가 일치하지 않습니다.");
+            return;
+        }
+
+        // 4. Birthdate Validation
+        const birthDate = new Date(birthValue);
+        const birthYear = birthDate.getFullYear();
+        const currentYear = new Date().getFullYear();
+        // High school age approx 17-19 (Korean age) -> 16-18 (International).
+        // Margin +/- 2 -> 14 ~ 20.
+        // Acceptable birth years: CurrentYear - 20 <= BirthYear <= CurrentYear - 14
+        const minAge = 14;
+        const maxAge = 20;
+        const age = currentYear - birthYear;
+
+        if (age < minAge || age > maxAge) {
+            await showModal(`가입 가능한 나이가 아닙니다.\n(만 ${minAge}세 ~ ${maxAge}세)`);
+            return;
+        }
+
+        signupActionBtn.disabled = true;
+        try {
+            const userDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'users', id);
+            const userSnap = await getDoc(userDocRef);
+            if (userSnap.exists()) {
+                await showModal("이미 존재하는 ID입니다.");
+                signupActionBtn.disabled = false;
+                return;
+            }
+            const newUser = { name: name, password: pw, birthdate: birthValue, timetables: {} };
+            await setDoc(userDocRef, newUser);
+            await showModal("회원가입 완료! 로그인 되었습니다.");
+            currentUserData = { id: id, ...newUser };
+            enterApp();
+        } catch(e) {
+            await showModal("가입 오류: " + e.message);
+            signupActionBtn.disabled = false;
+        }
+    }
+
+    function enterApp() {
+        authOverlay.style.display = 'none';
+        appContainer.style.display = 'flex';
+        userDisplay.innerText = `${currentUserData.name}님`;
+        loginPwInput.value = '';
+        renderTimetableGrid();
+        loadTimetableData(currentKey);
+    }
+
+    function initAppEvents() {
+        goSignupBtn.addEventListener('click', showSignup);
+        goLoginBtn.addEventListener('click', showLogin);
+        loginBtn.addEventListener('click', handleLogin);
+        signupActionBtn.addEventListener('click', handleSignup);
+        
+        selectEl.addEventListener('change', (e) => {
+            currentKey = e.target.value;
+            if(currentUserData) loadTimetableData(currentKey);
+        });
+
+        // Capture Event
+        document.getElementById('capture-btn').addEventListener('click', async () => {
+            const element = document.getElementById('timetable-grid');
+            // Hide remove buttons
+            document.querySelectorAll('.remove-btn').forEach(btn => btn.style.display = 'none');
+            
+            try {
+                const canvas = await html2canvas(element);
+                const link = document.createElement('a');
+                link.download = `timetable_${currentUserData.name}_${currentKey}.png`;
+                link.href = canvas.toDataURL();
+                link.click();
+            } catch(e) {
+                await showModal('캡쳐에 실패했습니다.');
+            } finally {
+                // Restore remove buttons (remove inline style)
+                document.querySelectorAll('.remove-btn').forEach(btn => btn.style.display = ''); 
+            }
+        });
+
+        document.getElementById('logout-btn').addEventListener('click', async () => {
+            if(await showModal('로그아웃 하시겠습니까?', true)) {
+                currentUserData = null;
+                appContainer.style.display = 'none';
+                authOverlay.style.display = 'flex';
+                showLogin();
+                loginIdInput.value = '';
+                loginPwInput.value = '';
+                loginMsg.innerText = "";
+                enableLoginUI();
+            }
+        });
+
+        document.getElementById('reset-btn').addEventListener('click', async () => {
+            if(!currentUserData) return;
+            const msg = `${currentUserData.name}님의 ${currentKey} 시간표를 모두 비우시겠습니까?`;
+            if(await showModal(msg, true)) {
+                try {
+                    const userDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'users', currentUserData.id);
+                    await setDoc(userDocRef, { timetables: { [currentKey]: {} } }, { merge: true });
+                    await showModal("초기화되었습니다.");
+                    loadTimetableData(currentKey);
+                } catch(e) {
+                    await showModal("초기화 실패: " + e.message);
+                }
+            }
+        });
+    }
+
+    async function loadTimetableData(key) {
+        sourceEl.innerHTML = '';
+        const subjects = curriculumData[key] || [];
+        subjects.forEach(sub => sourceEl.appendChild(createSubjectCard(sub)));
+        document.querySelectorAll('.drop-zone').forEach(cell => cell.innerHTML = '');
+
+        // Update Limit Info Text
+        if (key === "3-1") {
+            limitInfoEl.innerText = "/ (교양A 1개, 교양B 1개, 일반 8개)";
+        } else if (key === "3-2") {
+            limitInfoEl.innerText = "/ (예술 1개, 교양A 1개, 교양B 1개, 일반 5개)";
+        } else {
+            limitInfoEl.innerText = "/ 8개";
+        }
+
+        saveStatusEl.innerText = "데이터 불러오는 중...";
+        
+        try {
+            const userDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'users', currentUserData.id);
+            const snap = await getDoc(userDocRef);
+            
+            if(snap.exists()) {
+                currentUserData = { id: currentUserData.id, ...snap.data() };
+                const savedMap = currentUserData.timetables?.[key] || {};
+                for (const [cellId, subjectId] of Object.entries(savedMap)) {
+                    const cell = document.getElementById(cellId);
+                    const subject = subjects.find(s => s.id === subjectId);
+                    if (cell && subject) cell.appendChild(createSubjectCard(subject));
+                }
+            }
+            saveStatusEl.innerText = "최신 데이터 로드 완료";
+        } catch (e) {
+            saveStatusEl.innerText = "로드 실패";
+        }
+
+        setupSortable();
+        calculateCredits();
+        setTimeout(() => { saveStatusEl.innerText = ''; }, 3000);
+    }
+
+    async function saveTimetable() {
+        if (!currentUserData) return;
+        saveStatusEl.innerText = "저장 중...";
+        
+        const currentTimetableMap = {};
+        document.querySelectorAll('.drop-zone').forEach(cell => {
+            if (cell.children.length > 0) {
+                const card = cell.querySelector('.subject-card');
+                if (card) currentTimetableMap[cell.id] = card.dataset.id;
+            }
+        });
+
+        try {
+            const userDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'users', currentUserData.id);
+            await setDoc(userDocRef, { timetables: { [currentKey]: currentTimetableMap } }, { merge: true });
+            saveStatusEl.innerText = "저장 완료";
+        } catch (e) {
+            saveStatusEl.innerText = "저장 실패";
+        }
+    }
+
+    function createSubjectCard(sub) {
+        const div = document.createElement('div');
+        div.className = 'subject-card';
+        div.draggable = true;
+        div.dataset.id = sub.id;
+        div.dataset.credit = sub.credit;
+        div.dataset.category = sub.category;
+        div.innerHTML = `<strong>${sub.name}</strong><span>${sub.credit}학점</span><div class="remove-btn">X</div>`;
+        div.querySelector('.remove-btn').addEventListener('click', (e) => {
+            e.stopPropagation(); div.remove(); saveTimetable(); calculateCredits();
+        });
+        return div;
+    }
+
+    function setupSortable() {
+        sortables.forEach(s => s.destroy()); sortables = [];
+        sortables.push(new Sortable(sourceEl, { group: { name: 'shared', pull: 'clone', put: false }, sort: false, animation: 150 }));
+        
+        const cells = document.querySelectorAll('.drop-zone');
+        cells.forEach(cell => {
+            sortables.push(new Sortable(cell, {
+                group: 'shared', animation: 150,
+                onAdd: async function (evt) {
+                    const newId = evt.item.dataset.id;
+                    const cards = timetableEl.querySelectorAll('.subject-card');
+                    const currentIds = new Set();
+                    cards.forEach(card => currentIds.add(card.dataset.id));
+                    
+                    let groupACount = 0;
+                    let groupBCount = 0;
+                    let groupCCount = 0; // 3-2 Arts, 3-1 Other
+                    let generalCount = 0; // 3-2 General
+
+                    currentIds.forEach(id => {
+                        if (currentKey === "3-1") {
+                            if (groupAIds_31.includes(id)) groupACount++;
+                            else if (groupBIds_31.includes(id)) groupBCount++;
+                            else groupCCount++; // Using C for general in 3-1 context
+                        } else if (currentKey === "3-2") {
+                            if (groupCIds_32.includes(id)) groupCCount++; // Arts
+                            else if (groupAIds_32.includes(id)) groupACount++;
+                            else if (groupBIds_32.includes(id)) groupBCount++;
+                            else generalCount++;
+                        } else {
+                            generalCount++;
+                        }
+                    });
+
+                    let isValid = true;
+                    let errorMsg = "";
+
+                    if (currentKey === "3-1") {
+                        if (groupAIds_31.includes(newId) && groupACount > 1) {
+                            isValid = false; errorMsg = "교양A 그룹(교육, 보건 등)에서는 1과목만 선택 가능합니다.";
+                        } else if (groupBIds_31.includes(newId) && groupBCount > 1) {
+                            isValid = false; errorMsg = "교양B 그룹(생태, 논리 등)에서는 1과목만 선택 가능합니다.";
+                        } else if (!groupAIds_31.includes(newId) && !groupBIds_31.includes(newId) && groupCCount > 8) {
+                            isValid = false; errorMsg = "일반 선택 과목은 최대 8과목까지만 선택 가능합니다.";
+                        }
+                    } else if (currentKey === "3-2") {
+                        // 1. Check overlap with 3-1
+                        const sem31Data = currentUserData.timetables['3-1'] || {};
+                        const taken31Ids = Object.values(sem31Data);
+                        
+                        if (map32to31[newId] && taken31Ids.includes(map32to31[newId])) {
+                            isValid = false; errorMsg = "1학기에 이미 이수한 과목과 겹칩니다.";
+                        } else {
+                            // 2. Check counts
+                            if (groupCIds_32.includes(newId) && groupCCount > 1) {
+                                isValid = false; errorMsg = "예술 과목(음악/미술)은 1과목만 선택 가능합니다.";
+                            } else if (groupAIds_32.includes(newId) && groupACount > 1) {
+                                isValid = false; errorMsg = "교양A 그룹(교육, 보건 등)에서는 1과목만 선택 가능합니다.";
+                            } else if (groupBIds_32.includes(newId) && groupBCount > 1) {
+                                isValid = false; errorMsg = "교양B 그룹(생태, 논리 등)에서는 1과목만 선택 가능합니다.";
+                            } else if (!groupCIds_32.includes(newId) && !groupAIds_32.includes(newId) && !groupBIds_32.includes(newId) && generalCount > 5) {
+                                isValid = false; errorMsg = "일반 선택 과목은 최대 5과목까지만 선택 가능합니다.";
+                            }
+                        }
+                    } else {
+                        // 2학년
+                        if (currentIds.size > 8) {
+                            isValid = false; errorMsg = "신청 가능한 과목 수(8과목)를 초과했습니다.";
+                        }
+                    }
+
+                    if (!isValid) {
+                        evt.item.remove();
+                        calculateCredits();
+                        await showModal(errorMsg, false);
+                        return;
+                    }
+
+                    const children = Array.from(evt.to.children);
+                    children.forEach(child => { if (child !== evt.item) child.remove(); });
+                    
+                    saveTimetable();
+                    calculateCredits();
+                },
+                onRemove: function () { saveTimetable(); calculateCredits(); }
+            }));
+        });
+    }
+
+    function calculateCredits() {
+        const cards = timetableEl.querySelectorAll('.subject-card');
+        const uniqueSubjects = new Map();
+        cards.forEach(card => {
+            const id = card.dataset.id;
+            const credit = parseFloat(card.dataset.credit);
+            if (!uniqueSubjects.has(id)) uniqueSubjects.set(id, credit);
+        });
+
+        let total = 0;
+        uniqueSubjects.forEach((credit) => total += credit);
+        totalCreditsEl.innerText = total;
+        
+        if(subjectCountEl) subjectCountEl.innerText = uniqueSubjects.size;
+    }
+
+    function renderTimetableGrid() {
+        timetableEl.innerHTML = '';
+        const days = ['월', '화', '수', '목', '금'];
+        timetableEl.appendChild(createCell('header-cell', ''));
+        days.forEach(day => timetableEl.appendChild(createCell('header-cell', day)));
+        for (let period = 1; period <= 7; period++) {
+            if (period === 5) {
+                timetableEl.appendChild(createCell('time-cell', '점심'));
+                timetableEl.appendChild(createCell('lunch-cell', '점심 시간'));
+            }
+            timetableEl.appendChild(createCell('time-cell', `${period}교시`));
+            for (let dayIndex = 0; dayIndex < 5; dayIndex++) {
+                const cell = document.createElement('div');
+                cell.className = 'cell drop-zone';
+                cell.id = `cell-${dayIndex}-${period}`;
+                timetableEl.appendChild(cell);
+            }
+        }
+    }
+    function createCell(className, text) {
+        const div = document.createElement('div'); div.className = `cell ${className}`; div.innerText = text; return div;
+    }
+
+    window.handleEnter = (e, type) => {
+        if (e.key === 'Enter') {
+            if (type === 'login') handleLogin();
+            else if (type === 'signup') handleSignup();
+        }
+    };
+
+    initAuth();
+
+</script>
+</body>
+</html>
